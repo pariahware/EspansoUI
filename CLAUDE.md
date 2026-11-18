@@ -34,7 +34,7 @@ Debug builds accept `-selectTrigger "<abbreviation>"` on launch to preselect a s
   - `Snippet`: one match. The keys the UI edits (`trigger`/`triggers`, `regex`, `label`, the content key, `word`, `propagate_case`, `vars`) are typed properties. Every other key goes into `extraEntries`, and `keyOrder` records the original order so saves produce small diffs.
   - `MatchFile`: parses and writes a whole file. It keeps the header comment block, other top-level keys (`imports`, `global_vars`), comments above each match (`leadingComments`) and trailing comments.
   - `YAMLWriter`: the emitter. Strings are double-quoted, or written as `|2` literal blocks when they span lines.
-  - `MatchFileStore`: file discovery, atomic saves, and per-launch backups to `~/Library/Application Support/EspansoUI/Backups`.
+  - `MatchFileStore`: file discovery, atomic saves, and per-launch backups to `~/Library/Application Support/EspansoUI/Backups`. Only the newest `backupLaunchesKept` (5) session folders are kept. Pruning runs at launch and after each backup, and only touches folders named `yyyy-MM-dd_HH-mm-ss`. File > Delete All Backups calls `deleteAllBackups(in:)`, which does the same with a limit of 0. New match files are created with `0600` permissions because snippets can hold secrets. The atomic write keeps an existing file's permissions.
   - `Placeholders`: date/time format catalogs and the helpers behind the insert menus.
 - `EspansoUI/`: the app.
   - `LibraryModel` (`@Observable`, `@MainActor`) owns the `GroupDocument`s, the selection, the filter, autosave, and every create, delete, move and save action. Each `GroupDocument` holds `file` (what the UI shows) and `savedFile` (what's on disk). It is dirty when `writableFile` (`file` minus snippets with no abbreviation) differs from `savedFile`.
@@ -59,6 +59,6 @@ Debug builds accept `-selectTrigger "<abbreviation>"` on launch to preselect a s
 ## Project settings
 
 - The project file is Xcode 27's JSON-style `EspansoUI.xcodeproj/project.xcproj`. Change it with `xcrun xcodeproj` (`setting set`, `pkg add`, and so on) rather than by hand. The `EspansoUI/` source folder is a folder reference, so new Swift files are compiled automatically.
-- The app target is macOS only, with **App Sandbox off** so it can read and write `~/Library/Application Support/espanso` directly.
+- The app target is macOS only, with **App Sandbox off** so it can read and write `~/Library/Application Support/espanso` directly. The hardened runtime is on, and Release builds set `CODE_SIGN_INJECT_BASE_ENTITLEMENTS = NO` so they don't carry `get-task-allow`.
 - `SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor`, and the `MemberImportVisibility` upcoming feature is on. Every module used must be imported in each file (for example `UniformTypeIdentifiers` for `.image`).
 - SwiftUI layout gotcha: the detail pane is measured at narrow widths, where wrapped text reports a huge minimum height that stretched the whole window. `DetailView` wraps the editor in `.frame(minHeight: 0, maxHeight: .infinity)`, and `FieldBox` titles use `.fixedSize()`. Keep both.

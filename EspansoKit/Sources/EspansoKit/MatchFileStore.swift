@@ -14,6 +14,9 @@ public enum MatchFileStore {
             .appending(path: "Library/Application Support/EspansoUI/Backups", directoryHint: .isDirectory)
     }
 
+    /// How many launches' worth of backup folders to keep.
+    public static let backupLaunchesKept = 5
+
     public static func matchDirectory(in espansoDirectory: URL) -> URL {
         espansoDirectory.appending(path: "match", directoryHint: .isDirectory)
     }
@@ -65,8 +68,14 @@ public enum MatchFileStore {
         if let backupDirectory {
             try backup(url, relativePath: relativePath, to: backupDirectory)
         }
+        let isNew = !FileManager.default.fileExists(atPath: url.path(percentEncoded: false))
         try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
         try Data(text.utf8).write(to: url, options: .atomic)
+        if isNew {
+            // Snippets can hold passwords and keys, so new files are readable only by the user.
+            // Existing files keep their permissions: the atomic write preserves them.
+            try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path(percentEncoded: false))
+        }
         return modificationDate(of: url)
     }
 
@@ -76,31 +85,46 @@ public enum MatchFileStore {
         let destination = directory
             .appending(path: sessionFolderName, directoryHint: .isDirectory)
             .appending(path: relativePath)
-        try FileManager.default.createDirectory(at: destination.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(
+            at: destination.deletingLastPathComponent(),
+            withIntermediateDirectories: true,
+            attributes: [.posixPermissions: 0o700]
+        )
         if FileManager.default.fileExists(atPath: destination.path(percentEncoded: false)) {
             // The first backup of a launch session holds the oldest version; keep it.
             return
         }
         try FileManager.default.copyItem(at: url, to: destination)
-        pruneBackups(in: directory, keeping: 30)
+        pruneBackups(in: directory)
     }
 
     /// One backup folder per app launch, so a file edited many times is backed up once.
-    private static let sessionFolderName: String = {
+    private static let sessionFolderName = sessionFolderFormatter.string(from: Date())
+
+    private static let sessionFolderFormatter: DateFormatter = {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
         formatter.dateFormat = "yyyy-MM-dd_HH-mm-ss"
-        return formatter.string(from: Date())
+        return formatter
     }()
 
-    static func pruneBackups(in directory: URL, keeping count: Int) {
+    /// Deletes all but the newest `count` backup folders. Only folders named like a backup
+    /// session (`yyyy-MM-dd_HH-mm-ss`) are touched. The app calls this at launch and after
+    /// each new backup.
+    public static func pruneBackups(in directory: URL, keeping count: Int = backupLaunchesKept) {
         guard let folders = try? FileManager.default.contentsOfDirectory(
             at: directory, includingPropertiesForKeys: nil, options: [.skipsHiddenFiles]
         ) else { return }
-        let sorted = folders.sorted { $0.lastPathComponent > $1.lastPathComponent }
+        let sessions = folders.filter { sessionFolderFormatter.date(from: $0.lastPathComponent) != nil }
+        let sorted = sessions.sorted { $0.lastPathComponent > $1.lastPathComponent }
         for folder in sorted.dropFirst(count) {
             try? FileManager.default.removeItem(at: folder)
         }
+    }
+
+    /// Deletes every backup session folder, including this launch's. Other folders are left alone.
+    public static func deleteAllBackups(in directory: URL) {
+        pruneBackups(in: directory, keeping: 0)
     }
 
     /// Turns a group name into a safe file name (without extension).

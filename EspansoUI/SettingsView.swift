@@ -36,7 +36,7 @@ struct SettingsView: View {
                     NSWorkspace.shared.open(url)
                 }
             } footer: {
-                Text("Changes are saved automatically. Each launch keeps one copy of every file as it was before the app changed it, for the 30 most recent launches.")
+                Text("Changes are saved automatically. Each launch keeps one copy of every file as it was before the app changed it, for the 5 most recent launches. Older copies are deleted automatically. To delete them all now, choose File > Delete All Backups.")
                     .font(.callout)
             }
         }

@@ -30,6 +30,8 @@ struct EspansoUIApp: App {
                 Divider()
                 Button("Reload from Disk") { model.reloadAll() }
                     .keyboardShortcut("r")
+                Divider()
+                Button("Delete All Backups…", action: confirmDeleteAllBackups)
             }
             CommandGroup(replacing: .help) {
                 Link("Espanso Documentation", destination: URL(string: "https://espanso.org/docs/")!)
@@ -43,9 +45,27 @@ struct EspansoUIApp: App {
     }
 }
 
+/// Deleting backups can't be undone, so it asks first.
+@MainActor private func confirmDeleteAllBackups() {
+    let alert = NSAlert()
+    alert.messageText = "Delete all backups?"
+    alert.informativeText = "This permanently deletes every copy in ~/Library/Application Support/EspansoUI/Backups. Your Espanso files aren’t affected. You can’t undo this."
+    alert.alertStyle = .warning
+    alert.addButton(withTitle: "Cancel")
+    let delete = alert.addButton(withTitle: "Delete Backups")
+    delete.hasDestructiveAction = true
+    if alert.runModal() == .alertSecondButtonReturn {
+        MatchFileStore.deleteAllBackups(in: MatchFileStore.defaultBackupDirectory)
+    }
+}
+
 /// Saves pending changes when the app quits, and warns about anything that can't be saved.
 final class AppDelegate: NSObject, NSApplicationDelegate {
     weak var model: LibraryModel?
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        MatchFileStore.pruneBackups(in: MatchFileStore.defaultBackupDirectory)
+    }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
         true

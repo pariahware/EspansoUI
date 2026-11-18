@@ -60,6 +60,44 @@ struct MatchFileStoreTests {
         }
     }
 
+    @Test func newFilesAreReadableOnlyByTheUser() throws {
+        let root = try makeTempDirectory()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let url = root.appending(path: "new.yml")
+        try MatchFileStore.save(MatchFile(), to: url, backupDirectory: nil, relativePath: "new.yml")
+        let permissions = try FileManager.default.attributesOfItem(atPath: url.path(percentEncoded: false))[.posixPermissions] as? Int
+        #expect(permissions == 0o600)
+
+        // Saving an existing file keeps the permissions it already has.
+        try FileManager.default.setAttributes([.posixPermissions: 0o644], ofItemAtPath: url.path(percentEncoded: false))
+        try MatchFileStore.save(MatchFile(), to: url, backupDirectory: nil, relativePath: "new.yml")
+        let kept = try FileManager.default.attributesOfItem(atPath: url.path(percentEncoded: false))[.posixPermissions] as? Int
+        #expect(kept == 0o644)
+    }
+
+    @Test func pruningKeepsNewestSessionsAndIgnoresOtherFolders() throws {
+        let root = try makeTempDirectory()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let names = (1...8).map { String(format: "2026-01-0%d_12-00-00", $0) } + ["My Stuff"]
+        for name in names {
+            try FileManager.default.createDirectory(at: root.appending(path: name), withIntermediateDirectories: true)
+        }
+        MatchFileStore.pruneBackups(in: root)
+        let remaining = try FileManager.default.contentsOfDirectory(atPath: root.path(percentEncoded: false)).sorted()
+        #expect(remaining == ["2026-01-04_12-00-00", "2026-01-05_12-00-00", "2026-01-06_12-00-00",
+                              "2026-01-07_12-00-00", "2026-01-08_12-00-00", "My Stuff"])
+    }
+
+    @Test func deletingAllBackupsKeepsOtherFolders() throws {
+        let root = try makeTempDirectory()
+        defer { try? FileManager.default.removeItem(at: root) }
+        for name in ["2026-01-01_12-00-00", "2026-01-02_12-00-00", "My Stuff"] {
+            try FileManager.default.createDirectory(at: root.appending(path: name), withIntermediateDirectories: true)
+        }
+        MatchFileStore.deleteAllBackups(in: root)
+        #expect(try FileManager.default.contentsOfDirectory(atPath: root.path(percentEncoded: false)) == ["My Stuff"])
+    }
+
     @Test func sanitizesGroupNames() {
         #expect(MatchFileStore.sanitizedFileName("My/Group: 1") == "My-Group- 1")
         #expect(MatchFileStore.sanitizedFileName("  ..hidden ") == "hidden")
