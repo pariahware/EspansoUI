@@ -19,6 +19,8 @@ cd EspansoKit && swift test
 cd EspansoKit && swift test --filter MatchFileTests/roundTripsWithoutChanges   # single test
 ```
 
+`scripts/release.sh` builds a signed, notarized and stapled DMG in `build/release/` (git-ignored). It uses the `EspansoUI-notary` keychain profile and the Developer ID certificate for team W6M295FUFU. Each run uploads to Apple's notary service twice (app, then DMG) and takes several minutes.
+
 Tests use Swift Testing (`@Test`, `#expect`). There are two test targets:
 - `EspansoKitTests` covers parsing, writing and file storage.
 - `EspansoAppModelTests` covers the app's `LibraryModel`: autosave, undo and redo, conflicts with other apps, and holding back snippets without an abbreviation. It runs against a temporary folder. `Sources/EspansoAppModel/LibraryModel.swift` is a **symlink** to `EspansoUI/LibraryModel.swift`, so the same file is compiled by both the app and the package. Keep `LibraryModel.swift` free of dependencies on other app files.
@@ -39,6 +41,7 @@ Debug builds accept `-selectTrigger "<abbreviation>"` on launch to preselect a s
 - `EspansoUI/`: the app.
   - `LibraryModel` (`@Observable`, `@MainActor`) owns the `GroupDocument`s, the selection, the filter, autosave, and every create, delete, move and save action. Each `GroupDocument` holds `file` (what the UI shows) and `savedFile` (what's on disk). It is dirty when `writableFile` (`file` minus snippets with no abbreviation) differs from `savedFile`.
   - **Undo:** typing goes through `LibraryModel.binding(for:in:)`, and the text fields handle its undo themselves. Every other change must go through `LibraryModel.edit(_:in:actionName:_:)` or call `recordUndo(_:_:)` first. These snapshot the group's `MatchFile` into the window's `UndoManager`. Creating, renaming and deleting a group register their own inverse actions.
+  - `ContentTextEditor` wraps an `NSTextView` (TextKit 1) for the snippet text. `InvisiblesLayoutManager` draws the Show Invisibles symbols (`InvisibleCharacter` in EspansoKit) without changing the text. Selections are UTF-16 `NSRange`s, because Swift counts CRLF as one character. AppKit's typing undo stores text ranges and throws if the text changed underneath, so those steps are removed when the view goes away and when `GroupDocument.reloadCount` changes. Any code that replaces `file` without an undo step must increase it.
   - `SidebarView` and `SnippetEditorView` are the two panes. `InsertToolbar` holds the date, time, cursor, fill-in and script menus.
 
 ## Invariants worth keeping

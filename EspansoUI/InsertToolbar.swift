@@ -18,6 +18,7 @@ struct InsertToolbar: View {
     /// Inserts the token returned by the closure as one undoable action.
     let insert: (String, @escaping (inout Snippet) -> String) -> Void
     @Binding var activeSheet: InsertSheet?
+    @AppStorage(ContentTextEditor.showInvisiblesDefaultsKey) private var showsInvisibles = false
 
     var body: some View {
         HStack(spacing: 16) {
@@ -62,6 +63,13 @@ struct InsertToolbar: View {
             .help("Insert command output or another snippet")
 
             Spacer()
+
+            Toggle(isOn: $showsInvisibles) {
+                Label("Show Invisibles", systemImage: "paragraphsign")
+            }
+            .toggleStyle(.button)
+            .labelStyle(.iconOnly)
+            .help("Show line breaks and tabs (⇧⌘I)")
         }
         .labelStyle(.titleAndIcon)
         .menuStyle(.borderlessButton)

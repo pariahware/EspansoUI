@@ -133,6 +133,21 @@ final class LibraryModelTests {
         #expect(try diskFile().matches[0].content == "mine")
     }
 
+    @Test func reloadingAChangedFileRaisesReloadCount() throws {
+        let model = makeModel()
+        let group = try #require(model.groups.first)
+        let url = matchDir.appending(path: "base.yml")
+        let count = group.reloadCount
+        model.reloadAll()
+        #expect(group.reloadCount == count)
+
+        try "matches:\n  - trigger: \":x\"\n    replace: \"external\"\n".write(to: url, atomically: true, encoding: .utf8)
+        try FileManager.default.setAttributes([.modificationDate: Date().addingTimeInterval(60)], ofItemAtPath: url.path(percentEncoded: false))
+        model.reloadAll()
+        #expect(group.file.matches[0].content == "external")
+        #expect(group.reloadCount > count)
+    }
+
     @Test func useVersionOnDiskDiscardsEdits() throws {
         let model = makeModel()
         let group = try #require(model.groups.first)

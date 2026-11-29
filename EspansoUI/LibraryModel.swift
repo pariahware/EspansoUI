@@ -62,6 +62,10 @@ final class GroupDocument: Identifiable {
         file.matches.filter { $0.primaryAbbreviation.isEmpty }
     }
 
+    /// Goes up whenever `file` is replaced from outside the editor without an undo step for it,
+    /// so the editor knows its typing undo steps no longer fit the text.
+    var reloadCount = 0
+
     var isDirty: Bool { loadError == nil && !writableFile.hasSameContent(as: savedFile) }
     var isReadOnly: Bool { loadError != nil }
 
@@ -233,6 +237,7 @@ final class LibraryModel {
                     }
                 } else if discardingChanges {
                     existing.file = existing.savedFile
+                    existing.reloadCount += 1
                 }
                 updated.append(existing)
             } else {
@@ -294,6 +299,7 @@ final class LibraryModel {
         group.changedOnDisk = false
         group.saveError = nil
         group.heldAbbreviation = nil
+        group.reloadCount += 1
         do {
             var file = try MatchFileStore.load(url)
             // Keep snippet identities stable across reloads so the selection survives.

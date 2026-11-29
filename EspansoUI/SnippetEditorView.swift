@@ -12,7 +12,9 @@ struct SnippetEditorView: View {
     @Binding var snippet: Snippet
     let group: GroupDocument
 
-    @State private var textSelection: TextSelection?
+    @State private var textSelection: NSRange
+    @State private var contentFocusRequest = 0
+    @AppStorage(ContentTextEditor.showInvisiblesDefaultsKey) private var showsInvisibles = false
     @State private var activeSheet: InsertSheet?
     @State private var showingYAML = false
     @State private var newTrigger = ""
@@ -20,6 +22,14 @@ struct SnippetEditorView: View {
     @FocusState private var focusedField: Field?
 
     private enum Field { case content, label, abbreviation }
+
+    init(snippet: Binding<Snippet>, group: GroupDocument) {
+        _snippet = snippet
+        self.group = group
+        // Insert menus append until the user places the cursor.
+        let end = (snippet.wrappedValue.content as NSString).length
+        _textSelection = State(initialValue: NSRange(location: end, length: 0))
+    }
 
     private var isReadOnly: Bool { group.isReadOnly }
     private var isMissingAbbreviation: Bool { snippet.primaryAbbreviation.isEmpty && !isReadOnly }
@@ -210,15 +220,16 @@ struct SnippetEditorView: View {
             .padding(10)
             .frame(maxHeight: .infinity, alignment: .top)
         } else {
-            TextEditor(text: $snippet.content, selection: $textSelection)
-                .font(snippet.contentKind == .plainText ? .body : .body.monospaced())
-                .scrollContentBackground(.hidden)
-                .padding(6)
-                .focused($focusedField, equals: .content)
-                .frame(minHeight: 120, maxHeight: .infinity)
-                .accessibilityLabel("Snippet content")
-                .accessibilityHint("Tab types a tab character. Press Control-Tab to move to the next field.")
-                .help("Press Control-Tab to move to the next field")
+            ContentTextEditor(
+                text: $snippet.content,
+                selection: $textSelection,
+                focusRequest: contentFocusRequest,
+                reloadCount: group.reloadCount,
+                isMonospaced: snippet.contentKind != .plainText,
+                showsInvisibles: showsInvisibles
+            )
+            .focused($focusedField, equals: .content)
+            .frame(minHeight: 120, maxHeight: .infinity)
         }
     }
 
@@ -239,23 +250,16 @@ struct SnippetEditorView: View {
     /// Inserts a token at the cursor (replacing any selected text) as one undoable step.
     /// `makeToken` may also add a variable to the snippet.
     private func insert(_ actionName: String, _ makeToken: @escaping (inout Snippet) -> String) {
-        let original = snippet.content
-        var range = original.endIndex..<original.endIndex
-        if case .selection(let selected)? = textSelection?.indices,
-           selected.lowerBound >= original.startIndex, selected.upperBound <= original.endIndex {
-            range = selected
-        }
-        let offset = original.distance(from: original.startIndex, to: range.lowerBound)
-        var insertedLength = 0
+        // NSString keeps UTF-16 offsets exact, even next to a CRLF.
+        let length = (snippet.content as NSString).length
+        let location = min(textSelection.location, length)
+        let range = NSRange(location: location, length: min(textSelection.length, length - location))
         change(actionName) { snippet in
             let token = makeToken(&snippet)
-            insertedLength = token.count
-            snippet.content.replaceSubrange(range, with: token)
+            snippet.content = (snippet.content as NSString).replacingCharacters(in: range, with: token)
+            textSelection = NSRange(location: location + (token as NSString).length, length: 0)
         }
-        let updated = snippet.content
-        let cursor = updated.index(updated.startIndex, offsetBy: min(offset + insertedLength, updated.count))
-        textSelection = TextSelection(insertionPoint: cursor)
-        focusedField = .content
+        contentFocusRequest += 1
     }
 
     private func applySheetResult(_ sheet: InsertSheet, _ result: InsertSheetView.Result) {

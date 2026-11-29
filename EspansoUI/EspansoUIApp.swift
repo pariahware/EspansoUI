@@ -6,6 +6,7 @@ import SwiftUI
 struct EspansoUIApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @State private var model = LibraryModel()
+    @AppStorage(ContentTextEditor.showInvisiblesDefaultsKey) private var showsInvisibles = false
 
     var body: some Scene {
         Window("EspansoUI", id: "main") {
@@ -32,6 +33,11 @@ struct EspansoUIApp: App {
                     .keyboardShortcut("r")
                 Divider()
                 Button("Delete All Backups…", action: confirmDeleteAllBackups)
+            }
+            CommandGroup(before: .toolbar) {
+                Toggle("Show Invisibles", isOn: $showsInvisibles)
+                    .keyboardShortcut("i", modifiers: [.command, .shift])
+                Divider()
             }
             CommandGroup(replacing: .help) {
                 Link("Espanso Documentation", destination: URL(string: "https://espanso.org/docs/")!)
