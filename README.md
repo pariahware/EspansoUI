@@ -28,7 +28,7 @@ cd EspansoKit && swift test
 
 ## Releasing
 
-`scripts/release.sh` archives the app, signs it with the Developer ID certificate, notarizes and staples it, and wraps it in a notarized DMG at `build/release/EspansoUI-<version>.dmg`. It needs a "Developer ID Application" certificate in the keychain and notary credentials saved under the profile name `EspansoUI-notary` (`xcrun notarytool store-credentials`). Bump `MARKETING_VERSION` and `CURRENT_PROJECT_VERSION` first, with `xcrun xcodeproj setting set --target EspansoUI`.
+`scripts/release.sh` archives the app, signs it with the Developer ID certificate, notarizes and staples it, and wraps it in a notarized DMG at `build/release/EspansoUI-<version>.dmg`. It needs a "Developer ID Application" certificate in the keychain and notary credentials saved under the profile name `EspansoUI-notary` (`xcrun notarytool store-credentials`). Run it as `TEAM_ID=<your team ID> scripts/release.sh`; set `SIGNING_IDENTITY` to choose a certificate other than the team's Developer ID Application one. Bump `MARKETING_VERSION` and `CURRENT_PROJECT_VERSION` first, with `xcrun xcodeproj setting set --target EspansoUI`.
 
 ## License
 

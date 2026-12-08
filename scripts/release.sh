@@ -2,12 +2,16 @@
 # Builds a notarized, stapled EspansoUI.app and DMG in build/release/.
 # Needs a "Developer ID Application" certificate in the keychain and notary credentials
 # saved with: xcrun notarytool store-credentials EspansoUI-notary ...
+# Usage: TEAM_ID=XXXXXXXXXX scripts/release.sh   (SIGNING_IDENTITY overrides the certificate)
 set -euo pipefail
 
 cd "${0:A:h}/.."
 PROFILE="${NOTARY_PROFILE:-EspansoUI-notary}"
-TEAM_ID="W6M295FUFU"
-IDENTITY="Developer ID Application: Pariahware, Inc. ($TEAM_ID)"
+TEAM_ID="${TEAM_ID:?Set TEAM_ID to your Apple Developer team ID}"
+# Defaults to the keychain's Developer ID Application certificate for TEAM_ID.
+IDENTITY="${SIGNING_IDENTITY:-$(security find-identity -v -p codesigning \
+    | grep -o "\"Developer ID Application: .*($TEAM_ID)\"" | head -n 1 | tr -d '"')}"
+[[ -n "$IDENTITY" ]] || { echo "No Developer ID Application certificate found for team $TEAM_ID" >&2; exit 1; }
 OUT="build/release"
 ARCHIVE="$OUT/EspansoUI.xcarchive"
 EXPORT="$OUT/export"

@@ -19,7 +19,7 @@ cd EspansoKit && swift test
 cd EspansoKit && swift test --filter MatchFileTests/roundTripsWithoutChanges   # single test
 ```
 
-`scripts/release.sh` builds a signed, notarized and stapled DMG in `build/release/` (git-ignored). It uses the `EspansoUI-notary` keychain profile and the Developer ID certificate for team W6M295FUFU. Each run uploads to Apple's notary service twice (app, then DMG) and takes several minutes.
+`scripts/release.sh` builds a signed, notarized and stapled DMG in `build/release/` (git-ignored). It uses the `EspansoUI-notary` keychain profile and the Developer ID Application certificate for the team in the `TEAM_ID` environment variable (`SIGNING_IDENTITY` overrides the certificate). Each run uploads to Apple's notary service twice (app, then DMG) and takes several minutes.
 
 Tests use Swift Testing (`@Test`, `#expect`). There are two test targets:
 - `EspansoKitTests` covers parsing, writing and file storage.
