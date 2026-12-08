@@ -29,3 +29,7 @@ cd EspansoKit && swift test
 ## Releasing
 
 `scripts/release.sh` archives the app, signs it with the Developer ID certificate, notarizes and staples it, and wraps it in a notarized DMG at `build/release/EspansoUI-<version>.dmg`. It needs a "Developer ID Application" certificate in the keychain and notary credentials saved under the profile name `EspansoUI-notary` (`xcrun notarytool store-credentials`). Bump `MARKETING_VERSION` and `CURRENT_PROJECT_VERSION` first, with `xcrun xcodeproj setting set --target EspansoUI`.
+
+## License
+
+MIT. See [LICENSE](LICENSE). It uses [Yams](https://github.com/jpsim/Yams), also MIT.
